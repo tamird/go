@@ -83,7 +83,7 @@ func (*mvsReqs) Upgrade(m module.Version) (module.Version, error) {
 func versions(ld *Loader, ctx context.Context, path string, allowed AllowedFunc) (versions []string, origin *codehost.Origin, err error) {
 	// Note: modfetch.Lookup and repo.Versions are cached,
 	// so there's no need for us to add extra caching here.
-	err = modfetch.TryProxies(func(proxy string) error {
+	err = modfetch.TryProxies(func(proxy modfetch.Proxy) error {
 		repo, err := lookupRepo(ld, ctx, proxy, path)
 		if err != nil {
 			return err

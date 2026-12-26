@@ -348,7 +348,7 @@ func (f *Fetcher) InfoFile(ctx context.Context, path, version string) (*RevInfo,
 
 	var info *RevInfo
 	var err2info map[error]*RevInfo
-	err := TryProxies(func(proxy string) error {
+	err := TryProxies(func(proxy Proxy) error {
 		i, err := f.Lookup(ctx, proxy, path).Stat(ctx, version)
 		if err == nil {
 			info = i
@@ -385,7 +385,7 @@ func (f *Fetcher) GoMod(ctx context.Context, path, rev string) ([]byte, error) {
 			if errors.Is(err, statCacheErr) {
 				return nil, err
 			}
-			err := TryProxies(func(proxy string) error {
+			err := TryProxies(func(proxy Proxy) error {
 				info, err := f.Lookup(ctx, proxy, path).Stat(ctx, rev)
 				if err == nil {
 					rev = info.Version
@@ -403,7 +403,7 @@ func (f *Fetcher) GoMod(ctx context.Context, path, rev string) ([]byte, error) {
 		return data, nil
 	}
 
-	err = TryProxies(func(proxy string) (err error) {
+	err = TryProxies(func(proxy Proxy) (err error) {
 		data, err = f.Lookup(ctx, proxy, path).GoMod(ctx, rev)
 		return err
 	})

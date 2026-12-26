@@ -91,7 +91,7 @@ func Query(ld *Loader, ctx context.Context, path, query, current string, allowed
 // if the validation criteria in Origin are met.
 func queryReuse(ld *Loader, ctx context.Context, path, query, current string, allowed AllowedFunc, reuse map[module.Version]*modinfo.ModulePublic) (*modfetch.RevInfo, error) {
 	var info *modfetch.RevInfo
-	err := modfetch.TryProxies(func(proxy string) (err error) {
+	err := modfetch.TryProxies(func(proxy modfetch.Proxy) (err error) {
 		info, err = queryProxy(ld, ctx, proxy, path, query, current, allowed, reuse)
 		return err
 	})
@@ -101,7 +101,7 @@ func queryReuse(ld *Loader, ctx context.Context, path, query, current string, al
 // checkReuse checks whether a revision of a given module
 // for a given module may be reused, according to the information in origin.
 func checkReuse(ld *Loader, ctx context.Context, m module.Version, old *codehost.Origin) error {
-	return modfetch.TryProxies(func(proxy string) error {
+	return modfetch.TryProxies(func(proxy modfetch.Proxy) error {
 		repo, err := lookupRepo(ld, ctx, proxy, m.Path)
 		if err != nil {
 			return err
@@ -197,7 +197,7 @@ func (queryDisabledError) Error() string {
 	return fmt.Sprintf("cannot query module due to -mod=%s\n\t(%s)", cfg.BuildMod, cfg.BuildModReason)
 }
 
-func queryProxy(ld *Loader, ctx context.Context, proxy, path, query, current string, allowed AllowedFunc, reuse map[module.Version]*modinfo.ModulePublic) (*modfetch.RevInfo, error) {
+func queryProxy(ld *Loader, ctx context.Context, proxy modfetch.Proxy, path, query, current string, allowed AllowedFunc, reuse map[module.Version]*modinfo.ModulePublic) (*modfetch.RevInfo, error) {
 	ctx, span := trace.StartSpan(ctx, "modload.queryProxy "+path+" "+query)
 	defer span.Done()
 
@@ -777,9 +777,9 @@ func QueryPattern(ld *Loader, ctx context.Context, pattern, query string, curren
 		}
 	}
 
-	err = modfetch.TryProxies(func(proxy string) error {
+	err = modfetch.TryProxies(func(proxy modfetch.Proxy) error {
 		queryModule := func(ctx context.Context, path string) (r QueryResult, err error) {
-			ctx, span := trace.StartSpan(ctx, "modload.QueryPattern.queryModule ["+proxy+"] "+path)
+			ctx, span := trace.StartSpan(ctx, "modload.QueryPattern.queryModule ["+proxy.String()+"] "+path)
 			defer span.Done()
 
 			pathCurrent := current(path)
@@ -1119,7 +1119,7 @@ type versionRepo interface {
 
 var _ versionRepo = modfetch.Repo(nil)
 
-func lookupRepo(ld *Loader, ctx context.Context, proxy, path string) (repo versionRepo, err error) {
+func lookupRepo(ld *Loader, ctx context.Context, proxy modfetch.Proxy, path string) (repo versionRepo, err error) {
 	if path != "go" && path != "toolchain" {
 		err = module.CheckPath(path)
 	}

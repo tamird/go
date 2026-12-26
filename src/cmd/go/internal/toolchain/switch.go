@@ -148,7 +148,7 @@ func NewerToolchain(ctx context.Context, f *modfetch.Fetcher, version string) (s
 // autoToolchains returns the list of toolchain versions available to GOTOOLCHAIN=auto or =min+auto mode.
 func autoToolchains(ctx context.Context, f *modfetch.Fetcher) ([]string, error) {
 	var versions *modfetch.Versions
-	err := modfetch.TryProxies(func(proxy string) error {
+	err := modfetch.TryProxies(func(proxy modfetch.Proxy) error {
 		v, err := f.Lookup(ctx, proxy, "go").Versions(ctx, "")
 		if err != nil {
 			return err

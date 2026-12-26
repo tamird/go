@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"cmd/go/internal/modfetch/codehost"
@@ -121,6 +122,10 @@ var (
 	sumdbWrongServer = sumdb.NewServer(sumdbWrongOps)
 )
 
+// flakyRequests counts the requests for each file under $GOPROXY/flaky/.
+// All scripts share it, so no two of them should request the same file.
+var flakyRequests par.Cache[string, *atomic.Int64]
+
 // proxyHandler serves the Go module proxy protocol.
 // See the proxy section of https://research.swtch.com/vgo-module.
 func proxyHandler(w http.ResponseWriter, r *http.Request) {
@@ -134,6 +139,17 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(path, "invalid/") {
 		w.Write([]byte("invalid"))
 		return
+	}
+
+	// Every other request for a file in $GOPROXY/flaky/ fails, starting with the
+	// first.
+	if rest, ok := strings.CutPrefix(path, "flaky/"); ok {
+		n := flakyRequests.Do(rest, func() *atomic.Int64 { return new(atomic.Int64) })
+		if n.Add(1)%2 == 1 {
+			w.WriteHeader(500)
+			return
+		}
+		path = rest
 	}
 
 	// Next element may opt into special behavior.

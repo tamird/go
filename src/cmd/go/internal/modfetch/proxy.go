@@ -43,13 +43,19 @@ https://go.dev/ref/mod#goproxy-protocol.
 
 var proxyOnce struct {
 	sync.Once
-	list []proxySpec
+	list []Proxy
 	err  error
 }
 
-type proxySpec struct {
+// A Proxy is an entry of the GOPROXY list.
+type Proxy struct {
 	// url is the proxy URL or one of "off", "direct", "noproxy".
 	url string
+
+	// index is the position of the entry in the list. Results, including
+	// errors, are cached per Proxy, so entries with the same url must differ
+	// for each of them to send its own requests.
+	index int
 
 	// fallBackOnError is true if a request should be attempted on the next proxy
 	// in the list after any error from this proxy. If fallBackOnError is false,
@@ -58,10 +64,13 @@ type proxySpec struct {
 	fallBackOnError bool
 }
 
-func proxyList() ([]proxySpec, error) {
+// String returns the proxy URL or one of "off", "direct", "noproxy".
+func (p Proxy) String() string { return p.url }
+
+func proxyList() ([]Proxy, error) {
 	proxyOnce.Do(func() {
 		if cfg.GONOPROXY != "" && cfg.GOPROXY != "direct" {
-			proxyOnce.list = append(proxyOnce.list, proxySpec{url: "noproxy"})
+			proxyOnce.list = append(proxyOnce.list, Proxy{url: "noproxy"})
 		}
 
 		goproxy := cfg.GOPROXY
@@ -83,11 +92,11 @@ func proxyList() ([]proxySpec, error) {
 			}
 			if url == "off" {
 				// "off" always fails hard, so can stop walking list.
-				proxyOnce.list = append(proxyOnce.list, proxySpec{url: "off"})
+				proxyOnce.list = append(proxyOnce.list, Proxy{url: "off"})
 				break
 			}
 			if url == "direct" {
-				proxyOnce.list = append(proxyOnce.list, proxySpec{url: "direct"})
+				proxyOnce.list = append(proxyOnce.list, Proxy{url: "direct"})
 				// For now, "direct" is the end of the line. We may decide to add some
 				// sort of fallback behavior for them in the future, so ignore
 				// subsequent entries for forward-compatibility.
@@ -108,10 +117,14 @@ func proxyList() ([]proxySpec, error) {
 				return
 			}
 
-			proxyOnce.list = append(proxyOnce.list, proxySpec{
+			proxyOnce.list = append(proxyOnce.list, Proxy{
 				url:             url,
 				fallBackOnError: fallBackOnError,
 			})
+		}
+
+		for i := range proxyOnce.list {
+			proxyOnce.list[i].index = i
 		}
 
 		if len(proxyOnce.list) == 0 ||
@@ -133,9 +146,8 @@ func proxyList() ([]proxySpec, error) {
 //
 // TryProxies then returns that final error.
 //
-// If GOPROXY is set to "off", TryProxies invokes f once with the argument
-// "off".
-func TryProxies(f func(proxy string) error) error {
+// If GOPROXY is set to "off", TryProxies invokes f once with the proxy "off".
+func TryProxies(f func(proxy Proxy) error) error {
 	proxies, err := proxyList()
 	if err != nil {
 		return err
@@ -160,7 +172,7 @@ func TryProxies(f func(proxy string) error) error {
 	var bestErr error
 	bestErrRank := notExistRank
 	for _, proxy := range proxies {
-		err := f(proxy.url)
+		err := f(proxy)
 		if err == nil {
 			return nil
 		}

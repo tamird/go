@@ -406,7 +406,7 @@ func (f *Fetcher) downloadZip(ctx context.Context, mod module.Version, zipfile s
 	}()
 
 	var unrecoverableErr error
-	err = TryProxies(func(proxy string) error {
+	err = TryProxies(func(proxy Proxy) error {
 		if unrecoverableErr != nil {
 			return unrecoverableErr
 		}

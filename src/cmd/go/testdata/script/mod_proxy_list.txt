@@ -32,5 +32,16 @@ env GOPROXY=$proxy/404,$proxy/410
 ! go get rsc.io/quote@v1.4.0
 stderr 'reading.*/410/rsc.io/.*: 410 Gone'
 
+# A repeated proxy should be asked again for a file that it failed to serve.
+# Lookups in the checksum database do not fall back, so turn it off.
+env GOSUMDB=off
+env GOPROXY=$proxy/flaky|$proxy/flaky
+go mod download rsc.io/quote@v1.4.0 rsc.io/quote@v1.5.2
+
+# The same goes for the list of versions. The command also needs the latest
+# version, which is in the module cache now.
+go list -m -versions rsc.io/quote
+stdout 'v1.5.2'
+
 -- go.mod --
 module x

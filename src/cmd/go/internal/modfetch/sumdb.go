@@ -273,14 +273,14 @@ func (c *dbBase) initBase() {
 	// Any other response is treated as the database being unavailable.
 	//
 	// See https://golang.org/design/25530-sumdb#proxying-a-checksum-database.
-	err := TryProxies(func(proxy string) error {
-		switch proxy {
+	err := TryProxies(func(proxy Proxy) error {
+		switch proxy.url {
 		case "noproxy":
 			return errUseProxy
 		case "direct", "off":
 			return errProxyOff
 		default:
-			proxyURL, err := url.Parse(proxy)
+			proxyURL, err := url.Parse(proxy.url)
 			if err != nil {
 				return err
 			}

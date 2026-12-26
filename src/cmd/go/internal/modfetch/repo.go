@@ -185,7 +185,8 @@ type RevInfo struct {
 // Lookup does not attempt to connect to the repository itself.
 
 type lookupCacheKey struct {
-	proxy, path string
+	proxy Proxy
+	path  string
 }
 
 // Lookup returns the module with the given module path,
@@ -200,7 +201,7 @@ type lookupCacheKey struct {
 //
 // A successful return does not guarantee that the module
 // has any defined versions.
-func (f *Fetcher) Lookup(ctx context.Context, proxy, path string) Repo {
+func (f *Fetcher) Lookup(ctx context.Context, proxy Proxy, path string) Repo {
 	if traceRepo {
 		defer logCall("Lookup(%q, %q)", proxy, path)()
 	}
@@ -248,7 +249,7 @@ func (f *Fetcher) LookupLocal(ctx context.Context, codeRoot string, path string,
 }
 
 // lookup returns the module with the given module path.
-func lookup(fetcher_ *Fetcher, ctx context.Context, proxy, path string) (r Repo, err error) {
+func lookup(fetcher_ *Fetcher, ctx context.Context, proxy Proxy, path string) (r Repo, err error) {
 	if cfg.BuildMod == "vendor" {
 		return nil, errLookupDisabled
 	}
@@ -259,7 +260,7 @@ func lookup(fetcher_ *Fetcher, ctx context.Context, proxy, path string) (r Repo,
 	}
 
 	if module.MatchPrefixPatterns(cfg.GONOPROXY, path) {
-		switch proxy {
+		switch proxy.url {
 		case "noproxy", "direct":
 			return lookupDirect(ctx, path)
 		default:
@@ -267,7 +268,7 @@ func lookup(fetcher_ *Fetcher, ctx context.Context, proxy, path string) (r Repo,
 		}
 	}
 
-	switch proxy {
+	switch proxy.url {
 	case "off":
 		return errRepo{path, errProxyOff}, nil
 	case "direct":
@@ -275,7 +276,7 @@ func lookup(fetcher_ *Fetcher, ctx context.Context, proxy, path string) (r Repo,
 	case "noproxy":
 		return nil, errUseProxy
 	default:
-		return newProxyRepo(proxy, path)
+		return newProxyRepo(proxy.url, path)
 	}
 }
 
